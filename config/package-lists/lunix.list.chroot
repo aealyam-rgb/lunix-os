@@ -1,0 +1,77 @@
+# ---- Desktop: KDE Plasma (taskbar, start menu, windows — feels like Windows) ----
+kde-plasma-desktop
+sddm
+sddm-theme-breeze
+plasma-nm
+plasma-pa
+bluedevil
+powerdevil
+kscreen
+konsole
+dolphin
+ark
+kate
+gwenview
+okular
+spectacle
+kcalc
+partitionmanager
+
+# ---- App store: Discover + Flatpak (thousands of free apps & games) ----
+plasma-discover
+plasma-discover-backend-flatpak
+flatpak
+
+# ---- Real web browsers ----
+chromium
+chromium-l10n
+firefox-esr
+
+# ---- Office, media ----
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-plasma
+vlc
+
+# ---- Sound, network, printing ----
+pipewire-audio
+network-manager
+cups
+print-manager
+
+# ---- Every language: locales + fonts for Hebrew, Arabic, CJK, emoji ----
+locales-all
+fonts-noto-core
+fonts-noto-cjk
+fonts-noto-color-emoji
+fonts-dejavu
+
+# ---- Graphics drivers & firmware (gaming) ----
+mesa-vulkan-drivers
+mesa-utils
+firmware-linux
+firmware-linux-nonfree
+firmware-misc-nonfree
+firmware-amd-graphics
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+intel-microcode
+amd64-microcode
+
+# ---- Installer (Calamares: graphical, every language, dual-boot with Windows) ----
+calamares
+calamares-settings-debian
+grub-efi-amd64-bin
+grub-pc-bin
+efibootmgr
+os-prober
+
+# ---- Setup wizard needs ----
+python3-gi
+gir1.2-gtk-3.0
+wget
+ca-certificates
+curl
+sudo

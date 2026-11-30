@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install Lunix
+Name[he]=התקן את לוניקס
+Name[ar]=تثبيت لونيكس
+Name[ru]=Установить Lunix
+Name[es]=Instalar Lunix
+Name[fr]=Installer Lunix
+Name[de]=Lunix installieren
+Exec=pkexec calamares
+Icon=/usr/share/pixmaps/lunix.png
+Terminal=false
+Categories=System;

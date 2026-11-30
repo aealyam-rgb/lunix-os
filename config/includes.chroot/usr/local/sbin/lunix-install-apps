@@ -1,0 +1,70 @@
+#!/bin/bash
+# Lunix app installer — runs as root (via pkexec) from the setup wizard.
+# Every app comes from its official source. Usage: lunix-install-apps chrome steam heroic ...
+set -uo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+say() { echo "### $*"; }
+ok=0; fail=0
+done_ok()  { say "OK: $1"; ok=$((ok+1)); }
+done_bad() { say "FAILED: $1"; fail=$((fail+1)); }
+
+if [ "$(id -u)" -ne 0 ]; then echo "Run as root"; exit 1; fi
+
+say "Checking internet..."
+if ! curl -fsS --max-time 15 https://deb.debian.org >/dev/null; then
+    say "FAILED: no internet connection. Connect to Wi-Fi and try again."
+    exit 2
+fi
+
+apt-get update
+
+flathub() {
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak install --system -y --noninteractive flathub "$1"
+}
+
+for app in "$@"; do
+    case "$app" in
+      chrome)
+        say "Installing Google Chrome (from google.com)..."
+        tmp=$(mktemp -d)
+        if wget -q -O "$tmp/chrome.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+           && apt-get install -y "$tmp/chrome.deb"; then done_ok "Google Chrome"; else done_bad "Google Chrome"; fi
+        rm -rf "$tmp" ;;
+      steam)
+        say "Installing Steam (Valve)..."
+        dpkg --add-architecture i386
+        apt-get update
+        echo "steam steam/question select I AGREE" | debconf-set-selections
+        echo "steam steam/license note ''"        | debconf-set-selections
+        if apt-get install -y steam-installer libgl1:i386 libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386; then
+            done_ok "Steam"; else done_bad "Steam"; fi ;;
+      heroic)
+        say "Installing Heroic Games Launcher (Epic Games + GOG + Amazon games)..."
+        if flathub com.heroicgameslauncher.hgl; then done_ok "Heroic (Epic Games)"; else done_bad "Heroic (Epic Games)"; fi ;;
+      lutris)
+        say "Installing Lutris..."
+        if flathub net.lutris.Lutris; then done_ok "Lutris"; else done_bad "Lutris"; fi ;;
+      minecraft)
+        say "Installing Prism Launcher (Minecraft — needs a Minecraft account)..."
+        if flathub org.prismlauncher.PrismLauncher; then done_ok "Minecraft (Prism Launcher)"; else done_bad "Minecraft"; fi ;;
+      discord)
+        say "Installing Discord..."
+        if flathub com.discordapp.Discord; then done_ok "Discord"; else done_bad "Discord"; fi ;;
+      spotify)
+        say "Installing Spotify..."
+        if flathub com.spotify.Client; then done_ok "Spotify"; else done_bad "Spotify"; fi ;;
+      obs)
+        say "Installing OBS Studio..."
+        if flathub com.obsproject.Studio; then done_ok "OBS Studio"; else done_bad "OBS Studio"; fi ;;
+      gimp)
+        say "Installing GIMP..."
+        if flathub org.gimp.GIMP; then done_ok "GIMP"; else done_bad "GIMP"; fi ;;
+      *)
+        say "Skipping unknown app: $app" ;;
+    esac
+done
+
+say "FINISHED: $ok installed, $fail failed"
+[ "$fail" -eq 0 ]

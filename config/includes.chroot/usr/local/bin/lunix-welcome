@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Lunix first-run setup wizard.
+
+Runs once at the first login: pick a language, tick the apps you want
+(Chrome, Steam, Epic Games via Heroic, Discord ...) and they are installed
+from their official sources. In the live USB session it offers "Install Lunix".
+"""
+import gi, os, subprocess, threading, shutil
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib, Gdk
+
+HOME = os.path.expanduser("~")
+DONE_FLAG = os.path.join(HOME, ".config", "lunix", "setup-done")
+WALLPAPER = "/usr/share/backgrounds/lunix/lunix-wallpaper.png"
+LOGO = "/usr/share/pixmaps/lunix.png"
+IS_LIVE = os.path.isdir("/run/live/medium")
+
+LANGS = [("en", "English"), ("he", "עברית"), ("ar", "العربية"), ("ru", "Русский"),
+         ("es", "Español"), ("fr", "Français"), ("de", "Deutsch"), ("pt", "Português")]
+RTL = {"he", "ar"}
+
+T = {
+ "en": dict(title="Welcome to Lunix", sub="Let's set up your computer. It takes a few minutes.",
+   lang="Language", next="Next", apps="Choose your apps", apps_sub="Everything here is free. Tick what you want and press Install.",
+   steam="Installing Steam means you accept the Steam Subscriber Agreement.", install="Install", skip="Skip",
+   working="Installing… keep the computer connected to the internet.", ok="All done! Your apps are in the start menu.",
+   bad="Some apps failed. Check the internet connection and run “Lunix Setup” again from the start menu.",
+   finish="Finish", live="You are trying Lunix from USB", live_sub="Nothing is changed on your computer until you press Install.",
+   inst="Install Lunix", tryit="Keep trying",
+   d=dict(chrome="Google's web browser", steam="Thousands of games, many free", heroic="Your Epic Games library (and GOG)",
+     lutris="Run games from any store", minecraft="Minecraft launcher (needs your account)", discord="Chat and voice with friends",
+     spotify="Music", obs="Record and stream", gimp="Edit photos")),
+ "he": dict(title="ברוכים הבאים ללוניקס", sub="בואו נגדיר את המחשב. זה לוקח כמה דקות.",
+   lang="שפה", next="הבא", apps="בחר אפליקציות", apps_sub="הכל כאן בחינם. סמן מה שאתה רוצה ולחץ התקן.",
+   steam="התקנת Steam פירושה שאתה מסכים להסכם המנוי של Steam.", install="התקן", skip="דלג",
+   working="מתקין… השאר את המחשב מחובר לאינטרנט.", ok="הכל מוכן! האפליקציות נמצאות בתפריט התחל.",
+   bad="חלק מהאפליקציות נכשלו. בדוק את האינטרנט והפעל שוב את “הגדרת לוניקס” מתפריט התחל.",
+   finish="סיום", live="אתה מנסה את לוניקס מדיסק און קי", live_sub="שום דבר לא משתנה במחשב עד שתלחץ התקן.",
+   inst="התקן את לוניקס", tryit="המשך לנסות",
+   d=dict(chrome="הדפדפן של Google", steam="אלפי משחקים, הרבה בחינם", heroic="ספריית המשחקים שלך ב-Epic Games (וגם GOG)",
+     lutris="הרצת משחקים מכל חנות", minecraft="משגר מיינקראפט (צריך חשבון)", discord="צ'אט ושיחות קול עם חברים",
+     spotify="מוזיקה", obs="הקלטה ושידור", gimp="עריכת תמונות")),
+ "ar": dict(title="مرحبًا بك في لونيكس", sub="لنقم بإعداد جهازك. يستغرق ذلك بضع دقائق.",
+   lang="اللغة", next="التالي", apps="اختر تطبيقاتك", apps_sub="كل شيء هنا مجاني. حدّد ما تريد واضغط تثبيت.",
+   steam="تثبيت Steam يعني موافقتك على اتفاقية مشترك Steam.", install="تثبيت", skip="تخطي",
+   working="جارٍ التثبيت… أبقِ الجهاز متصلًا بالإنترنت.", ok="تم! تطبيقاتك في قائمة ابدأ.",
+   bad="فشل تثبيت بعض التطبيقات. تحقق من الإنترنت وشغّل «إعداد لونيكس» مرة أخرى.",
+   finish="إنهاء", live="أنت تجرب لونيكس من USB", live_sub="لن يتغير شيء في جهازك حتى تضغط تثبيت.",
+   inst="تثبيت لونيكس", tryit="متابعة التجربة",
+   d=dict(chrome="متصفح Google", steam="آلاف الألعاب، كثير منها مجاني", heroic="مكتبة Epic Games الخاصة بك (و GOG)",
+     lutris="تشغيل الألعاب من أي متجر", minecraft="مشغّل ماينكرافت (يحتاج حسابك)", discord="دردشة وصوت مع الأصدقاء",
+     spotify="موسيقى", obs="تسجيل وبث", gimp="تحرير الصور")),
+ "ru": dict(title="Добро пожаловать в Lunix", sub="Давайте настроим компьютер. Это займёт несколько минут.",
+   lang="Язык", next="Далее", apps="Выберите приложения", apps_sub="Всё бесплатно. Отметьте нужное и нажмите «Установить».",
+   steam="Устанавливая Steam, вы принимаете Соглашение подписчика Steam.", install="Установить", skip="Пропустить",
+   working="Установка… не отключайте интернет.", ok="Готово! Приложения в меню «Пуск».",
+   bad="Некоторые приложения не установились. Проверьте интернет и запустите «Настройка Lunix» снова.",
+   finish="Готово", live="Вы пробуете Lunix с USB", live_sub="Ничего не изменится, пока вы не нажмёте «Установить».",
+   inst="Установить Lunix", tryit="Продолжить пробовать",
+   d=dict(chrome="Браузер Google", steam="Тысячи игр, многие бесплатны", heroic="Ваша библиотека Epic Games (и GOG)",
+     lutris="Игры из любого магазина", minecraft="Лаунчер Minecraft (нужен аккаунт)", discord="Чат и голос с друзьями",
+     spotify="Музыка", obs="Запись и стримы", gimp="Редактор фото")),
+ "es": dict(title="Bienvenido a Lunix", sub="Vamos a configurar tu equipo. Tarda unos minutos.",
+   lang="Idioma", next="Siguiente", apps="Elige tus aplicaciones", apps_sub="Todo es gratis. Marca lo que quieras y pulsa Instalar.",
+   steam="Instalar Steam implica aceptar el Acuerdo de Suscriptor de Steam.", install="Instalar", skip="Omitir",
+   working="Instalando… mantén la conexión a internet.", ok="¡Listo! Tus aplicaciones están en el menú de inicio.",
+   bad="Algunas aplicaciones fallaron. Revisa internet y vuelve a abrir «Configuración de Lunix».",
+   finish="Terminar", live="Estás probando Lunix desde USB", live_sub="Nada cambia en tu equipo hasta que pulses Instalar.",
+   inst="Instalar Lunix", tryit="Seguir probando",
+   d=dict(chrome="Navegador de Google", steam="Miles de juegos, muchos gratis", heroic="Tu biblioteca de Epic Games (y GOG)",
+     lutris="Juegos de cualquier tienda", minecraft="Lanzador de Minecraft (requiere cuenta)", discord="Chat y voz con amigos",
+     spotify="Música", obs="Grabar y transmitir", gimp="Editar fotos")),
+ "fr": dict(title="Bienvenue dans Lunix", sub="Configurons votre ordinateur. Cela prend quelques minutes.",
+   lang="Langue", next="Suivant", apps="Choisissez vos applications", apps_sub="Tout est gratuit. Cochez et cliquez sur Installer.",
+   steam="Installer Steam signifie accepter le Contrat d'abonné Steam.", install="Installer", skip="Passer",
+   working="Installation… restez connecté à internet.", ok="Terminé ! Vos applications sont dans le menu démarrer.",
+   bad="Certaines applications ont échoué. Vérifiez internet et relancez « Configuration Lunix ».",
+   finish="Terminer", live="Vous essayez Lunix depuis une clé USB", live_sub="Rien ne change tant que vous n'installez pas.",
+   inst="Installer Lunix", tryit="Continuer l'essai",
+   d=dict(chrome="Navigateur de Google", steam="Des milliers de jeux, beaucoup gratuits", heroic="Votre bibliothèque Epic Games (et GOG)",
+     lutris="Jeux de toutes les boutiques", minecraft="Lanceur Minecraft (compte requis)", discord="Discussion et voix entre amis",
+     spotify="Musique", obs="Enregistrer et diffuser", gimp="Retouche photo")),
+ "de": dict(title="Willkommen bei Lunix", sub="Richten wir deinen Computer ein. Das dauert ein paar Minuten.",
+   lang="Sprache", next="Weiter", apps="Apps auswählen", apps_sub="Alles kostenlos. Ankreuzen und auf Installieren klicken.",
+   steam="Mit der Installation von Steam akzeptierst du die Steam-Nutzungsvereinbarung.", install="Installieren", skip="Überspringen",
+   working="Installiere… bleib mit dem Internet verbunden.", ok="Fertig! Deine Apps sind im Startmenü.",
+   bad="Einige Apps sind fehlgeschlagen. Internet prüfen und „Lunix Einrichtung“ erneut starten.",
+   finish="Fertig", live="Du testest Lunix vom USB-Stick", live_sub="Nichts wird geändert, bis du Installieren drückst.",
+   inst="Lunix installieren", tryit="Weiter testen",
+   d=dict(chrome="Googles Webbrowser", steam="Tausende Spiele, viele gratis", heroic="Deine Epic-Games-Bibliothek (und GOG)",
+     lutris="Spiele aus jedem Store", minecraft="Minecraft-Launcher (Konto nötig)", discord="Chat und Sprache mit Freunden",
+     spotify="Musik", obs="Aufnehmen und streamen", gimp="Fotos bearbeiten")),
+ "pt": dict(title="Bem-vindo ao Lunix", sub="Vamos configurar o seu computador. Leva alguns minutos.",
+   lang="Idioma", next="Próximo", apps="Escolha seus aplicativos", apps_sub="Tudo é grátis. Marque o que quiser e clique em Instalar.",
+   steam="Instalar o Steam significa aceitar o Acordo de Assinatura do Steam.", install="Instalar", skip="Pular",
+   working="Instalando… mantenha a internet conectada.", ok="Pronto! Seus aplicativos estão no menu iniciar.",
+   bad="Alguns aplicativos falharam. Verifique a internet e abra «Configuração do Lunix» de novo.",
+   finish="Concluir", live="Você está testando o Lunix pelo USB", live_sub="Nada muda até você clicar em Instalar.",
+   inst="Instalar Lunix", tryit="Continuar testando",
+   d=dict(chrome="Navegador do Google", steam="Milhares de jogos, muitos grátis", heroic="Sua biblioteca Epic Games (e GOG)",
+     lutris="Jogos de qualquer loja", minecraft="Launcher do Minecraft (requer conta)", discord="Chat e voz com amigos",
+     spotify="Música", obs="Gravar e transmitir", gimp="Editar fotos")),
+}
+
+APPS = [("chrome", "Google Chrome", True), ("steam", "Steam", True), ("heroic", "Epic Games (Heroic)", True),
+        ("discord", "Discord", False), ("minecraft", "Minecraft", False), ("lutris", "Lutris", False),
+        ("spotify", "Spotify", False), ("obs", "OBS Studio", False), ("gimp", "GIMP", False)]
+
+CSS = b"""
+window { background: #0f1230; color: #eef0ff; }
+label { color: #eef0ff; }
+.title { font-size: 28px; font-weight: 800; }
+.sub, .muted { color: #a4a9d6; }
+.card { background: #1a1e45; border-radius: 12px; padding: 10px 14px; }
+button.accent { background: #c6f432; color: #0f1230; font-weight: 700; border-radius: 10px; padding: 8px 22px; border: none; }
+button.plain { border-radius: 10px; padding: 8px 18px; }
+textview, textview text { background: #070920; color: #c6f432; font-family: monospace; }
+"""
+
+
+def sys_lang():
+    code = (os.environ.get("LANGUAGE") or os.environ.get("LANG") or "en")[:2]
+    return code if code in T else "en"
+
+
+def apply_wallpaper():
+    if shutil.which("plasma-apply-wallpaperimage") and os.path.exists(WALLPAPER):
+        subprocess.Popen(["plasma-apply-wallpaperimage", WALLPAPER],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Wizard(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Lunix")
+        self.set_default_size(760, 560)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        if os.path.exists(LOGO):
+            self.set_icon_from_file(LOGO)
+        self.lang = sys_lang()
+        self.checks = {}
+        self.connect("destroy", Gtk.main_quit)
+        self.build(start="live" if IS_LIVE else "welcome")
+
+    def t(self, key):
+        return T[self.lang][key]
+
+    # ---------- layout helpers ----------
+    def page(self, title, sub):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=32)
+        if os.path.exists(LOGO):
+            box.pack_start(Gtk.Image.new_from_file(LOGO), False, False, 0)
+        lt = Gtk.Label(label=title); lt.get_style_context().add_class("title")
+        ls = Gtk.Label(label=sub, wrap=True, justify=Gtk.Justification.CENTER); ls.get_style_context().add_class("sub")
+        box.pack_start(lt, False, False, 0); box.pack_start(ls, False, False, 0)
+        return box
+
+    def buttons(self, *specs):
+        row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+        for label, cb, accent in specs:
+            b = Gtk.Button(label=label); b.connect("clicked", cb)
+            b.get_style_context().add_class("accent" if accent else "plain")
+            row.pack_start(b, False, False, 0)
+        return row
+
+    def build(self, start="welcome"):
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL if self.lang in RTL else Gtk.TextDirection.LTR)
+        child = self.get_child()
+        if child:
+            self.remove(child)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stack.add_named(self.live_page(), "live")
+        self.stack.add_named(self.welcome_page(), "welcome")
+        self.stack.add_named(self.apps_page(), "apps")
+        self.stack.add_named(self.progress_page(), "progress")
+        self.add(self.stack)
+        self.show_all()
+        self.stack.set_visible_child_name(start)
+
+    # ---------- pages ----------
+    def lang_combo(self, after):
+        combo = Gtk.ComboBoxText()
+        for code, name in LANGS:
+            combo.append(code, name)
+        combo.set_active_id(self.lang)
+        def changed(c):
+            self.lang = c.get_active_id(); self.build(start=after)
+        combo.connect("changed", changed)
+        row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+        row.pack_start(Gtk.Label(label=self.t("lang")), False, False, 0)
+        row.pack_start(combo, False, False, 0)
+        return row
+
+    def live_page(self):
+        box = self.page(self.t("live"), self.t("live_sub"))
+        box.pack_start(self.lang_combo("live"), False, False, 0)
+        box.pack_end(self.buttons((self.t("tryit"), lambda b: self.destroy(), False),
+                                  (self.t("inst"), self.run_installer, True)), False, False, 0)
+        return box
+
+    def welcome_page(self):
+        box = self.page(self.t("title"), self.t("sub"))
+        box.pack_start(self.lang_combo("welcome"), False, False, 0)
+        box.pack_end(self.buttons((self.t("next"), lambda b: self.stack.set_visible_child_name("apps"), True)), False, False, 0)
+        return box
+
+    def apps_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=24)
+        lt = Gtk.Label(label=self.t("apps"), xalign=0); lt.get_style_context().add_class("title")
+        ls = Gtk.Label(label=self.t("apps_sub"), xalign=0, wrap=True); ls.get_style_context().add_class("muted")
+        box.pack_start(lt, False, False, 0); box.pack_start(ls, False, False, 0)
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1,
+                           column_spacing=8, row_spacing=8, homogeneous=True)
+        old = {k: c.get_active() for k, c in self.checks.items()}
+        self.checks = {}
+        for key, name, default in APPS:
+            card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); card.get_style_context().add_class("card")
+            cb = Gtk.CheckButton(label=name); cb.set_active(old.get(key, default))
+            d = Gtk.Label(label=self.t("d")[key], xalign=0, wrap=True); d.get_style_context().add_class("muted")
+            card.pack_start(cb, False, False, 0); card.pack_start(d, False, False, 0)
+            grid.add(card); self.checks[key] = cb
+        sc = Gtk.ScrolledWindow(); sc.add(grid)
+        box.pack_start(sc, True, True, 0)
+        note = Gtk.Label(label=self.t("steam"), xalign=0, wrap=True); note.get_style_context().add_class("muted")
+        box.pack_start(note, False, False, 0)
+        box.pack_start(self.buttons((self.t("skip"), self.finish, False), (self.t("install"), self.install, True)), False, False, 0)
+        return box
+
+    def progress_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=24)
+        self.status = Gtk.Label(label=self.t("working"), wrap=True); self.status.get_style_context().add_class("title")
+        self.spinner = Gtk.Spinner()
+        self.log = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.CHAR)
+        sc = Gtk.ScrolledWindow(); sc.add(self.log)
+        self.fin = Gtk.Button(label=self.t("finish")); self.fin.get_style_context().add_class("accent")
+        self.fin.connect("clicked", self.finish); self.fin.set_sensitive(False)
+        for w in (self.status, self.spinner):
+            box.pack_start(w, False, False, 0)
+        box.pack_start(sc, True, True, 0)
+        box.pack_start(self.fin, False, False, 0)
+        return box
+
+    # ---------- actions ----------
+    def run_installer(self, *_):
+        subprocess.Popen(["pkexec", "calamares"])
+
+    def install(self, *_):
+        chosen = [k for k, c in self.checks.items() if c.get_active()]
+        if not chosen:
+            return self.finish()
+        self.stack.set_visible_child_name("progress")
+        self.spinner.start()
+        threading.Thread(target=self.worker, args=(chosen,), daemon=True).start()
+
+    def append(self, text):
+        buf = self.log.get_buffer(); buf.insert(buf.get_end_iter(), text)
+        self.log.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 0)
+        return False
+
+    def worker(self, chosen):
+        proc = subprocess.Popen(["pkexec", "/usr/local/sbin/lunix-install-apps", *chosen],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        for line in proc.stdout:
+            GLib.idle_add(self.append, line)
+        code = proc.wait()
+        GLib.idle_add(self.done, code == 0)
+
+    def done(self, success):
+        self.spinner.stop()
+        self.status.set_text(self.t("ok") if success else self.t("bad"))
+        self.fin.set_sensitive(True)
+        return False
+
+    def finish(self, *_):
+        os.makedirs(os.path.dirname(DONE_FLAG), exist_ok=True)
+        open(DONE_FLAG, "w").close()
+        self.destroy()
+
+
+def main():
+    apply_wallpaper()
+    if IS_LIVE:
+        desk = os.path.join(HOME, "Desktop")
+        os.makedirs(desk, exist_ok=True)
+        dst = os.path.join(desk, "install-lunix.desktop")
+        if not os.path.exists(dst):
+            shutil.copy("/usr/share/applications/install-lunix.desktop", dst)
+            os.chmod(dst, 0o755)
+    import sys
+    if os.path.exists(DONE_FLAG) and "--force" not in sys.argv and not IS_LIVE:
+        return
+    prov = Gtk.CssProvider(); prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    Wizard()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

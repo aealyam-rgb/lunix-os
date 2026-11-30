@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Lunix Setup
+Exec=/usr/local/bin/lunix-welcome
+Icon=/usr/share/pixmaps/lunix.png
+X-KDE-autostart-phase=2
+NoDisplay=true

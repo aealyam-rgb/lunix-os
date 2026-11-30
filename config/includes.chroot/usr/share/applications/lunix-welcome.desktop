@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Lunix Setup
+Name[he]=הגדרת לוניקס
+Name[ar]=إعداد لونيكس
+Name[ru]=Настройка Lunix
+Name[es]=Configuración de Lunix
+Name[fr]=Configuration Lunix
+Name[de]=Lunix Einrichtung
+Name[pt]=Configuração do Lunix
+Comment=Install Chrome, Steam, Epic Games and more
+Exec=/usr/local/bin/lunix-welcome --force
+Icon=/usr/share/pixmaps/lunix.png
+Terminal=false
+Categories=System;Settings;
