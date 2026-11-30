@@ -58,6 +58,9 @@ for app in "$@"; do
       obs)
         say "Installing OBS Studio..."
         if flathub com.obsproject.Studio; then done_ok "OBS Studio"; else done_bad "OBS Studio"; fi ;;
+      libreoffice)
+        say "Installing LibreOffice..."
+        if flathub org.libreoffice.LibreOffice; then done_ok "LibreOffice"; else done_bad "LibreOffice"; fi ;;
       gimp)
         say "Installing GIMP..."
         if flathub org.gimp.GIMP; then done_ok "GIMP"; else done_bad "GIMP"; fi ;;

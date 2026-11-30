@@ -33,26 +33,37 @@ jobs:
                      lb clean --purge && lb config && lb build"
           ls -lh *.iso
 
-      - name: Split ISO into 1.9 GB parts (GitHub file limit is 2 GB)
+      - name: Prepare download (one lunix.iso file; split only if over 2 GB)
         run: |
-          ISO=$(ls *.iso | head -n1)
-          sha256sum "$ISO" > "$ISO.sha256"
-          split -b 1900M -d "$ISO" "$ISO.part"
+          mv "$(ls *.iso | head -n1)" lunix.iso
+          sha256sum lunix.iso > lunix.iso.sha256
+          SIZE=$(stat -c %s lunix.iso)
+          echo "ISO size: $SIZE bytes"
+          if [ "$SIZE" -ge 2147000000 ]; then
+            split -b 1900M -d lunix.iso lunix.iso.part
+            echo "RELEASE_FILES=lunix.iso.part*" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_FILES=lunix.iso" >> "$GITHUB_ENV"
+          fi
           ls -lh
 
-      - name: Upload build (Actions → this run → Artifacts)
+      - name: Upload build (Actions -> this run -> Artifacts)
         uses: actions/upload-artifact@v4
         with:
           name: lunix-iso
           path: |
-            *.iso.part*
-            *.iso.sha256
+            lunix.iso
+            lunix.iso.sha256
           compression-level: 0
 
       - name: Publish as a Release (when a v* tag is pushed)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: Lunix ${{ github.ref_name }}
+          body: |
+            Lunix OS - free operating system based on Debian 13.
+            Download lunix.iso, test it in VirtualBox, or write it to a USB stick with Rufus / balenaEtcher.
           files: |
-            *.iso.part*
-            *.iso.sha256
+            ${{ env.RELEASE_FILES }}
+            lunix.iso.sha256

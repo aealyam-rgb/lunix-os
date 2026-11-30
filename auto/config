@@ -16,4 +16,5 @@ lb config noauto \
   --iso-volume "LUNIX_1_0" \
   --bootappend-live "boot=live components quiet splash username=lunix hostname=lunix" \
   --memtest none \
+  --chroot-squashfs-compression-type xz \
   "${@}"

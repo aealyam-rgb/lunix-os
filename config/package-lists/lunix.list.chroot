@@ -27,11 +27,7 @@ chromium
 chromium-l10n
 firefox-esr
 
-# ---- Office, media ----
-libreoffice-writer
-libreoffice-calc
-libreoffice-impress
-libreoffice-plasma
+# ---- Media (LibreOffice is offered in the setup wizard to keep the ISO small) ----
 vlc
 
 # ---- Sound, network, printing ----
@@ -41,9 +37,8 @@ cups
 print-manager
 
 # ---- Every language: locales + fonts for Hebrew, Arabic, CJK, emoji ----
-locales-all
+locales
 fonts-noto-core
-fonts-noto-cjk
 fonts-noto-color-emoji
 fonts-dejavu
 
