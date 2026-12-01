@@ -5,7 +5,9 @@ name: Build Lunix ISO
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["README.md"]
 
 jobs:
   build:
